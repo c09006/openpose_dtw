@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ja" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DTW ポーズ比較</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            padding-top: 75%; /* 4:3 Aspect Ratio */
+            background-color: #212529;
+            border-radius: var(--bs-card-border-radius);
+        }
+        .player-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+    <main class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="display-5 mb-0">DTW ポーズ比較</h1>
+            <a href="/flask" class="btn btn-outline-light">メインページへ戻る</a>
+        </div>
+
+        <!-- Upload and Compare Section -->
+        <div class="card mb-4">
+            <div class="card-header"><h3>コントロールパネル</h3></div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <!-- Video 1 -->
+                    <div class="col-md-5">
+                        <h5>ビデオ 1</h5>
+                        <form class="upload-form" data-video-id="1">
+                            <div class="input-group">
+                                <input type="file" class="form-control video-file" accept="video/*" required>
+                                <button type="submit" class="btn btn-primary">アップロード & 解析</button>
+                            </div>
+                            <div class="form-text text-muted">※比較する動画は、撮影角度や距離をそろえると、より正確な比較ができます。</div>
+                        </form>
+                        <div class="status small mt-2" id="status1"></div>
+                    </div>
+                    <!-- Video 2 -->
+                    <div class="col-md-5">
+                        <h5>ビデオ 2</h5>
+                        <form class="upload-form" data-video-id="2">
+                            <div class="input-group">
+                                <input type="file" class="form-control video-file" accept="video/*" required>
+                                <button type="submit" class="btn btn-primary">アップロード & 解析</button>
+                            </div>
+                            <div class="form-text text-muted">※比較する動画は、撮影角度や距離をそろえると、より正確な比較ができます。</div>
+                        </form>
+                        <div class="status small mt-2" id="status2"></div>
+                    </div>
+                    <!-- Compare Button -->
+                    <div class="col-md-2 d-flex align-items-center">
+                        <div class="d-grid w-100">
+                            <button id="compareBtn" class="btn btn-success" disabled>比較実行</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer text-center">
+                <h2 id="similarityText" class="display-4">- %</h2>
+                <h4 id="resultText" class="text-body-secondary">2つのビデオをアップロード・解析してDTW距離を確認します。</h4>
+                <p class="text-body-secondary small mt-2">※DTW距離は、2つの動画の動きの非類似度を示します。値が0に近いほど、動きが似ていることを意味します。</p>
+            </div>
+        </div>
+
+        <!-- Players Section (hidden initially) -->
+        <div id="playersSection" class="d-none">
+            <div class="row g-4">
+                <!-- Player 1 -->
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">ビデオ 1 プレビュー</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div class="canvas-container">
+                                        <canvas id="canvas1" class="player-canvas"></canvas>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="canvas-container">
+                                        <video id="videoPlayer1" style="width: 100%; height: 100%; display: none;"></video>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer" id="controls1"></div>
+                        <div class="card-footer">
+                            <div class="d-flex align-items-center mt-2">
+                                <span class="small me-3">トリミング:</span>
+                                <button id="setStartBtn1" class="btn btn-outline-secondary">開始点に設定</button>
+                                <button id="setEndBtn1" class="btn btn-outline-secondary mx-2">終了点に設定</button>
+                                <button id="resetTrimBtn1" class="btn btn-outline-danger">リセット</button>
+                                <button id="recommendTrimBtn1" class="btn btn-warning ms-2">おすすめ</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Player 2 -->
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">ビデオ 2 プレビュー</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div class="canvas-container">
+                                        <canvas id="canvas2" class="player-canvas"></canvas>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="canvas-container">
+                                        <video id="videoPlayer2" style="width: 100%; height: 100%; display: none;"></video>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer" id="controls2"></div>
+                        <div class="card-footer">
+                            <div class="d-flex align-items-center mt-2">
+                                <span class="small me-3">トリミング:</span>
+                                <button id="setStartBtn2" class="btn btn-outline-secondary">開始点に設定</button>
+                                <button id="setEndBtn2" class="btn btn-outline-secondary mx-2">終了点に設定</button>
+                                <button id="resetTrimBtn2" class="btn btn-outline-danger">リセット</button>
+                                <button id="recommendTrimBtn2" class="btn btn-warning ms-2">おすすめ</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Synced Player -->
+            <div class="card mt-4">
+                <div class="card-header">重ね合わせ同期プレビュー (ビデオ1: 青, ビデオ2: 緑)</div>
+                <div class="card-body">
+                    <div class="canvas-container">
+                        <canvas id="canvas3" class="player-canvas"></canvas>
+                    </div>
+                </div>
+                <div class="card-footer" id="controls3">
+            <button id="playPauseBtn" class="btn btn-info">Play</button>
+            <button id="resetBtn" class="btn btn-warning">Reset</button>
+                </div>
+            </div>
+
+            <!-- Angle Charts -->
+            <div class="card mt-4">
+                <div class="card-header">角度グラフ</div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6"><canvas id="dtwLeftElbowChart"></canvas></div>
+                        <div class="col-md-6"><canvas id="dtwRightElbowChart"></canvas></div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6"><canvas id="dtwLeftShoulderChart"></canvas></div>
+                        <div class="col-md-6"><canvas id="dtwRightShoulderChart"></canvas></div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6"><canvas id="dtwLeftHipChart"></canvas></div>
+                        <div class="col-md-6"><canvas id="dtwRightHipChart"></canvas></div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6"><canvas id="dtwLeftKneeChart"></canvas></div>
+                        <div class="col-md-6"><canvas id="dtwRightKneeChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/dtw.js"></script>
+</body>
+</html>
